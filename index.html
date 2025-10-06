@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Defeitos - Rolos de Alumínio</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #3B82F6; --primary-dark: #2563EB; --success: #10B981;
+            --warning: #F59E0B; --error: #EF4444; --background: #F8FAFC;
+            --surface: #FFFFFF; --text-primary: #1E293B; --text-secondary: #64748B;
+            --border: #E2E8F0;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; color: var(--text-primary); padding: 20px;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 30px; color: white; }
+        .header h1 { font-size: 2.5rem; margin-bottom: 10px; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .kpi-card { background: white; padding: 25px 20px; border-radius: 15px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .kpi-value { font-size: 2rem; font-weight: 700; margin-bottom: 5px; }
+        .kpi-card:nth-child(1) .kpi-value { color: var(--primary); }
+        .kpi-card:nth-child(2) .kpi-value { color: var(--success); }
+        .kpi-card:nth-child(3) .kpi-value { color: var(--warning); }
+        .kpi-card:nth-child(4) .kpi-value { color: var(--error); }
+        .kpi-label { font-size: 0.9rem; color: var(--text-secondary); }
+        .charts-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
+        .chart-wrapper { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .chart-wrapper h3 { text-align: center; margin-bottom: 15px; }
+        .form-container { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); margin-bottom: 30px; }
+        .form-container h2 { text-align: center; margin-bottom: 25px; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 25px; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group label { margin-bottom: 8px; font-weight: 500; }
+        .form-group input { padding: 12px 15px; border: 2px solid var(--border); border-radius: 8px; font-size: 1rem; }
+        .form-group input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
+        .roll-display { padding: 12px 15px; background: var(--background); border: 2px solid var(--border); border-radius: 8px; font-size: 1.2rem; font-weight: 700; text-align: center; color: var(--primary); }
+        .button-group { display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; }
+        .btn { padding: 12px 25px; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.3s ease; min-width: 140px; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); transform: translateY(-2px); }
+        .btn-secondary { background: #6B7280; color: white; }
+        .btn-secondary:hover { background: #4B5563; transform: translateY(-2px); }
+        .btn-tertiary { background: #8B5CF6; color: white; }
+        .btn-tertiary:hover { background: #7C3AED; transform: translateY(-2px); }
+        .data-table { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .data-table h3 { margin-bottom: 15px; text-align: center; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: var(--background); font-weight: 600; }
+        @media (max-width: 768px) {
+            .charts-container { grid-template-columns: 1fr; }
+            .form-grid { grid-template-columns: 1fr; }
+            .button-group { flex-direction: column; }
+            .btn { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>🏭 Controle de Qualidade</h1>
+            <p>Sistema para rolos de alumínio</p>
+        </header>
+
+        <div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-value" id="totalDefects">0</div><div class="kpi-label">Total Defeitos/Lote</div></div>
+            <div class="kpi-card"><div class="kpi-value" id="averageDefects">0.0</div><div class="kpi-label">Média Defeitos/Rolo</div></div>
+            <div class="kpi-card"><div class="kpi-value" id="worstRoll">0</div><div class="kpi-label">Pior Rolo</div></div>
+            <div class="kpi-card"><div class="kpi-value" id="qualityPercentage">0%</div><div class="kpi-label">Qualidade</div></div>
+        </div>
+
+        <div class="charts-container">
+            <div class="chart-wrapper"><h3>📊 Tendência de Defeitos</h3><canvas id="trendChart"></canvas></div>
+            <div class="chart-wrapper"><h3>📈 Distribuição de Defeitos</h3><canvas id="histogramChart"></canvas></div>
+        </div>
+
+        <div class="form-container">
+            <h2>✨ Controle Rápido</h2>
+            <div class="form-grid">
+                <div class="form-group"><label>Nome do Operador</label><input type="text" id="operatorName" placeholder="Seu nome"></div>
+                <div class="form-group"><label>Número do Operador (2 dígitos)</label><input type="text" id="operatorNumber" maxlength="2" placeholder="05"></div>
+                <div class="form-group"><label>Número do Lote (4 dígitos)</label><input type="text" id="batchNumber" maxlength="4" placeholder="1234"></div>
+                <div class="form-group"><label>Rolo Atual</label><div class="roll-display" id="currentRoll">#1</div></div>
+                <div class="form-group"><label>Quantidade de Defeitos</label><input type="number" id="defects" min="0" value="0"></div>
+            </div>
+            <div class="button-group">
+                <button class="btn btn-secondary" onclick="handleNewBatch()">🔄 Novo Lote</button>
+                <button class="btn btn-primary" onclick="handleNextRoll()">✅ Próximo Rolo</button>
+                <button class="btn btn-tertiary" onclick="generatePDF()">📄 Gerar PDF</button>
+            </div>
+        </div>
+
+        <div class="data-table">
+            <h3>📋 Histórico do Lote</h3>
+            <table id="recordsTable">
+                <thead><tr><th>Rolo</th><th>Defeitos</th><th>Horário</th></tr></thead>
+                <tbody id="recordsBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        class DefectControlSystem {
+            constructor() {
+                this.records = []; this.currentRoll = 1; this.batchNumber = '';
+                this.operatorNumber = ''; this.operatorName = '';
+                this.trendChart = null; this.histogramChart = null;
+                this.init();
+            }
+            init() {
+                this.loadFromStorage(); this.updateDisplay(); this.initCharts();
+                document.getElementById('defects').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.handleNextRoll();
+                });
+            }
+            handleNextRoll() {
+                const defects = parseInt(document.getElementById('defects').value) || 0;
+                const batch = document.getElementById('batchNumber').value;
+                const operator = document.getElementById('operatorNumber').value;
+                const operatorName = document.getElementById('operatorName').value;
+                if (!batch || batch.length !== 4) {
+                    alert('Por favor, insira um número de lote válido (4 dígitos)'); return;
+                }
+                if (!operator || operator.length !== 2) {
+                    alert('Por favor, insira um número de operador válido (2 dígitos)'); return;
+                }
+                this.batchNumber = batch; this.operatorNumber = operator; this.operatorName = operatorName;
+                const record = { rollNumber: this.currentRoll, defects: defects, timestamp: new Date().toLocaleTimeString() };
+                this.records.push(record); this.currentRoll++;
+                document.getElementById('defects').value = '0'; this.saveToStorage(); this.updateDisplay();
+            }
+            handleNewBatch() {
+                this.records = []; this.currentRoll = 1; this.batchNumber = '';
+                document.getElementById('batchNumber').value = '';
+                document.getElementById('defects').value = '0'; this.saveToStorage(); this.updateDisplay();
+            }
+            updateDisplay() {
+                document.getElementById('currentRoll').textContent = `#${this.currentRoll}`;
+                const totalDefects = this.records.reduce((sum, record) => sum + record.defects, 0);
+                const averageDefects = this.records.length > 0 ? (totalDefects / this.records.length).toFixed(1) : '0.0';
+                const worstRoll = this.records.length > 0 ? this.records.reduce((worst, current) => current.defects > worst.defects ? current : worst).rollNumber : 0;
+                const qualityPercentage = this.records.length > 0 ? Math.max(0, 100 - (totalDefects / (this.records.length * 5)) * 100).toFixed(1) : '0.0';
+                document.getElementById('totalDefects').textContent = totalDefects;
+                document.getElementById('averageDefects').textContent = averageDefects;
+                document.getElementById('worstRoll').textContent = worstRoll;
+                document.getElementById('qualityPercentage').textContent = qualityPercentage + '%';
+                this.updateTable(); this.updateCharts();
+            }
+            updateTable() {
+                const tbody = document.getElementById('recordsBody'); tbody.innerHTML = '';
+                this.records.forEach(record => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `<td>Rolo ${record.rollNumber}</td><td>${record.defects} defeito(s)</td><td>${record.timestamp}</td>`;
+                    tbody.appendChild(row);
+                });
+            }
+            initCharts() {
+                const trendCtx = document.getElementById('trendChart').getContext('2d');
+                const histogramCtx = document.getElementById('histogramChart').getContext('2d');
+                this.trendChart = new Chart(trendCtx, { type: 'line', data: { labels: [], datasets: [{
+                    label: 'Defeitos por Rolo', data: [], borderColor: '#3B82F6', backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    borderWidth: 3, tension: 0.4, pointBackgroundColor: '#3B82F6', pointRadius: 6, pointHoverRadius: 8 }] },
+                    options: { responsive: true, plugins: { legend: { position: 'top' }, title: { display: true, text: 'Tendência de Defeitos' } },
+                    scales: { y: { beginAtZero: true, title: { display: true, text: 'Quantidade de Defeitos' } },
+                    x: { title: { display: true, text: 'Número do Rolo' } } } } });
+                this.histogramChart = new Chart(histogramCtx, { type: 'bar', data: { labels: ['0', '1-2', '3-4', '5+'], datasets: [{
+                    label: 'Quantidade de Rolos', data: [0, 0, 0, 0], backgroundColor: ['rgba(16, 185, 129, 0.8)', 'rgba(59, 130, 246, 0.8)', 'rgba(245, 158, 11, 0.8)', 'rgba(239, 68, 68, 0.8)'],
+                    borderColor: ['rgb(16, 185, 129)', 'rgb(59, 130, 246)', 'rgb(245, 158, 11)', 'rgb(239, 68, 68)'], borderWidth: 2 }] },
+                    options: { responsive: true, plugins: { legend: { position: 'top' }, title: { display: true, text: 'Distribuição de Defeitos' } },
+                    scales: { y: { beginAtZero: true, title: { display: true, text: 'Quantidade de Rolos' } }, x: { title: { display: true, text: 'Faixa de Defeitos' } } } } });
+            }
+            updateCharts() {
+                if (!this.trendChart || !this.histogramChart) return;
+                const trendLabels = this.records.map(r => `R${r.rollNumber}`);
+                const trendData = this.records.map(r => r.defects);
+                this.trendChart.data.labels = trendLabels; this.trendChart.data.datasets[0].data = trendData; this.trendChart.update();
+                const ranges = { '0': this.records.filter(r => r.defects === 0).length, '1-2': this.records.filter(r => r.defects >= 1 && r.defects <= 2).length,
+                    '3-4': this.records.filter(r => r.defects >= 3 && r.defects <= 4).length, '5+': this.records.filter(r => r.defects >= 5).length };
+                this.histogramChart.data.datasets[0].data = Object.values(ranges); this.histogramChart.update();
+            }
+            generatePDF() {
+                const data = { batch: this.batchNumber, operator: this.operatorNumber, operatorName: this.operatorName, records: this.records,
+                    totalDefects: this.records.reduce((sum, r) => sum + r.defects, 0), averageDefects: this.records.length > 0 ? (this.records.reduce((sum, r) => sum + r.defects, 0) / this.records.length).toFixed(1) : '0.0' };
+                const pdfContent = `RELATÓRIO DE QUALIDADE - LOTE ${data.batch}\nOperador: ${data.operatorName} (${data.operator})\nData: ${new Date().toLocaleDateString()}\n\nTotal de Defeitos: ${data.totalDefects}\nMédia por Rolo: ${data.averageDefects}\n\nDETALHES:\n${this.records.map(r => `Rolo ${r.rollNumber}: ${r.defects} defeito(s) - ${r.timestamp}`).join('\n')}`;
+                alert('RELATÓRIO PDF (Simulação):\n\n' + pdfContent + '\n\nEm produção, isso geraria um arquivo PDF real.');
+            }
+            saveToStorage() {
+                const data = { records: this.records, currentRoll: this.currentRoll, batchNumber: this.batchNumber, operatorNumber: this.operatorNumber, operatorName: this.operatorName };
+                localStorage.setItem('defectControlData', JSON.stringify(data));
+            }
+            loadFromStorage() {
+                const saved = localStorage.getItem('defectControlData');
+                if (saved) { const data = JSON.parse(saved); this.records = data.records || []; this.currentRoll = data.currentRoll || 1;
+                    this.batchNumber = data.batchNumber || ''; this.operatorNumber = data.operatorNumber || ''; this.operatorName = data.operatorName || '';
+                    document.getElementById('batchNumber').value = this.batchNumber; document.getElementById('operatorNumber').value = this.operatorNumber;
+                    document.getElementById('operatorName').value = this.operatorName; }
+            }
+        }
+        let defectSystem;
+        document.addEventListener('DOMContentLoaded', function() { defectSystem = new DefectControlSystem(); });
+        function handleNextRoll() { defectSystem.handleNextRoll(); }
+        function handleNewBatch() { defectSystem.handleNewBatch(); }
+        function generatePDF() { defectSystem.generatePDF(); }
+    </script>
+</body>
+</html>
